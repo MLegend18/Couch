@@ -118,35 +118,10 @@ function toast(text, ms = 2200) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
-// ---------- Watch together (YouTube sync) ----------
-let player = null;
-let playerReady = false;
+// ---------- Watch together (synced video; players live in players.js) ----------
 let applyingRemote = false;
 let remoteTimer = null;
 let lastState = null; // { id, playing, time, at }
-
-function createPlayer() {
-  if (player || !window.YT?.Player) return;
-  player = new YT.Player('player', {
-    host: 'https://www.youtube.com',
-    // controls: 0 hides YouTube's own controls; Couch draws its own and blocks clicks that would open youtube.com.
-    playerVars: { rel: 0, playsinline: 1, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, origin: location.origin },
-    events: {
-      onReady: () => { playerReady = true; if (lastState) applyState(stateNow()); },
-      onStateChange,
-      onError: (e) => showVideoError(e.data),
-    },
-  });
-}
-// Define the callback first, then load YouTube's player code (avoids a race where it loads too early).
-window.onYouTubeIframeAPIReady = createPlayer;
-(() => {
-  if (window.YT?.Player) return createPlayer();
-  const s = document.createElement('script');
-  s.src = 'https://www.youtube.com/iframe_api';
-  s.onerror = () => showVideoError('load');
-  document.head.appendChild(s);
-})();
 
 function showVideoError(code) {
   const msg = {
@@ -157,7 +132,13 @@ function showVideoError(code) {
     150: "The video's owner doesn't allow it to play on other websites. Try a different video.",
     153: "YouTube blocked the player. Try reloading the page.",
     load: "YouTube's player couldn't load. Check your connection or turn off ad/content blockers, then reload.",
-  }[code] || `YouTube error ${code}. Try another video.`;
+    file: "That link isn't a video this browser can play. It needs to be a direct link to a video file (like .mp4), or a YouTube, Vimeo or Twitch link. For other sites, use 🖥️ Share screen on a computer.",
+    drive: 'Google Drive only allows this for videos shared with "Anyone with the link" and under about 100 MB. Try a smaller file, or upload it to YouTube as Unlisted.',
+    vimeo: "Vimeo wouldn't play this one. It may be private or its owner may not allow it on other websites.",
+    twitch: "Twitch's player couldn't load. Check your connection or turn off ad/content blockers, then reload.",
+    offline: 'That Twitch channel is offline right now.',
+    unsupported: "This video type isn't supported. Try refreshing the page.",
+  }[code] || `Couldn't play this video (error ${code}). Try another link.`;
   $('#videoErrorText').textContent = msg;
   $('#videoError').classList.remove('hidden');
   $('#tapToPlay').classList.add('hidden');
@@ -171,14 +152,14 @@ function ensurePlaying() {
   autoplayCheck = setTimeout(() => {
     if (!lastState?.playing || !playerReady) return;
     const st = player.getPlayerState();
-    if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
+    if (st === PS.PLAYING || st === PS.BUFFERING) return;
     suppress(1500);
     player.mute();
     player.playVideo();
     $('#soundBtn').classList.remove('hidden');
     setTimeout(() => {
       const st2 = player.getPlayerState();
-      if (lastState?.playing && st2 !== YT.PlayerState.PLAYING && st2 !== YT.PlayerState.BUFFERING) {
+      if (lastState?.playing && st2 !== PS.PLAYING && st2 !== PS.BUFFERING) {
         $('#tapToPlay').classList.remove('hidden');
       }
     }, 1500);
@@ -194,7 +175,7 @@ $('#tapToPlay').onclick = () => {
   if (!lastState) return;
   suppress(1500);
   player.unMute();
-  player.seekTo(expectedTime(), true);
+  if (!player.isLive()) player.seekTo(expectedTime(), true);
   player.playVideo();
   $('#soundBtn').classList.add('hidden');
 };
@@ -204,12 +185,6 @@ $('#soundBtn').onclick = () => {
   $('#soundBtn').classList.add('hidden');
 };
 
-function parseYouTubeId(input) {
-  const s = String(input || '').trim();
-  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
-  const m = s.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/);
-  return m ? m[1] : null;
-}
 
 // Where the room should be now, from the last state we know.
 function expectedTime() {
@@ -233,7 +208,7 @@ function applyState(s) {
     else player.cueVideoById(s.id, s.time);
   } else {
     suppress(900);
-    if (Math.abs(player.getCurrentTime() - s.time) > 1) player.seekTo(s.time, true);
+    if (!player.isLive() && Math.abs(player.getCurrentTime() - s.time) > 1) player.seekTo(s.time, true);
     if (s.playing) player.playVideo(); else player.pauseVideo();
   }
   if (s.playing) ensurePlaying();
@@ -250,19 +225,19 @@ function emitState(playing) {
 }
 
 function onStateChange(e) {
-  if (e.data === YT.PlayerState.PLAYING) $('#tapToPlay').classList.add('hidden');
+  if (e.data === PS.PLAYING) $('#tapToPlay').classList.add('hidden');
   if (applyingRemote) return;
-  if (e.data === YT.PlayerState.PLAYING) emitState(true);
-  else if (e.data === YT.PlayerState.PAUSED) emitState(false);
+  if (e.data === PS.PLAYING) emitState(true);
+  else if (e.data === PS.PAUSED) emitState(false);
 }
 
 // Catch seeks while paused (no YouTube event fires) and correct drift while playing.
 setInterval(() => {
-  if (!playerReady || !lastState || applyingRemote || currentId() !== lastState.id) return;
+  if (!playerReady || !lastState || applyingRemote || currentId() !== lastState.id || player.isLive()) return;
   const st = player.getPlayerState();
   const diff = Math.abs(player.getCurrentTime() - expectedTime());
-  if (st === YT.PlayerState.PAUSED && !lastState.playing && diff > 1.5) emitState(false);
-  else if (st === YT.PlayerState.PLAYING && lastState.playing && diff > 2.5) {
+  if (st === PS.PAUSED && !lastState.playing && diff > 1.5) emitState(false);
+  else if (st === PS.PLAYING && lastState.playing && diff > 2.5) {
     suppress(900);
     player.seekTo(expectedTime(), true);
   }
@@ -270,9 +245,9 @@ setInterval(() => {
 
 $('#loadForm').onsubmit = (e) => {
   e.preventDefault();
-  const id = parseYouTubeId($('#urlInput').value);
-  if (!id) return toast("That doesn't look like a YouTube link");
-  socket.emit('video:load', { id });
+  const link = parseVideoLink($('#urlInput').value);
+  if (link.error) return toast(link.error, 6000);
+  socket.emit('video:load', { id: link.key });
   $('#urlInput').value = '';
 };
 $('#syncBtn').onclick = () => socket.emit('video:sync', null, (v) => (v ? applyState(v) : toast('Nothing playing yet')));

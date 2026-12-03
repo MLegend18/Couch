@@ -29,7 +29,13 @@ Free Render services go to sleep when no one is using them, so the first visit a
 ## Features
 
 - **Rooms** with invite links, chat, and pop-up banners when people join, leave, or go live
-- **Watch YouTube in sync** with Couch's own player controls (play/pause, seek, volume, full screen). Clicks never open youtube.com.
+- **Watch videos in sync** with Couch's own player controls (play/pause, seek, volume, full screen). Works with:
+  - **YouTube** (videos, Shorts, live)
+  - **Vimeo** (including unlisted links)
+  - **Twitch** (past broadcasts/VODs, and live channels: everyone watches live together)
+  - **Google Drive** (shared as "Anyone with the link", under about 100 MB) and **Dropbox** share links
+  - **Any direct video link**: .mp4, .webm, .mov, or .m3u8 streams
+  - Netflix, Hulu, Disney+, Prime, Max, TikTok, Instagram, Facebook and X don't let other websites play their videos. Use **Share screen** on a computer for those (note: Netflix-style paid services usually show black when screen-shared).
 - **Go live** with camera or screen: up to 4 people at once
 - **Reactions:** quick emoji bar (remembers your recent ones), a full emoji drawer (including a 🌶️ Spicy section), and **meme reactions**: upload your own memes to the room, or search GIFs
 - **Customize** (🎨 button): color themes plus your own colors, dark or light mode, your chat name color, font, bold, text size, and a custom entrance line for your join banner
@@ -48,7 +54,7 @@ A **GIFs** tab then appears in the Memes panel.
 | Piece | How |
 |---|---|
 | Rooms, chat, reactions, join banners | Socket.IO in `server.js` |
-| Synced YouTube | Every viewer plays the video on their own device. The server only keeps track of play, pause and the current time, so people who join late land at the right spot. Drift over 2.5 seconds is corrected automatically. |
+| Synced video | Every viewer plays the video on their own device (`public/players.js` handles YouTube, Vimeo, Twitch and plain video files behind one interface). The server only keeps track of play, pause and the current time, so people who join late land at the right spot. Drift over 2.5 seconds is corrected automatically. |
 | Go live | WebRTC: video goes straight from the streamer's browser to each viewer's browser. The server only passes the connection setup messages between them. Up to 4 people can be live at once, each in their own tile. |
 
 Files: `server.js` (the server), `public/index.html`, `public/style.css`, `public/app.js` (rooms, sync, chat, live video), `public/features.js` (player controls, themes, chat styles, emojis, memes).

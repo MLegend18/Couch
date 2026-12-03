@@ -22,9 +22,8 @@ let ctrlHideTimer = null;
 
 const videoActive = () => playerReady && lastState && currentId() === lastState.id;
 const isPlayingNow = () => {
-  if (!window.YT?.PlayerState) return false;
-  const st = player?.getPlayerState?.();
-  return st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING;
+  const st = player.getPlayerState();
+  return st === PS.PLAYING || st === PS.BUFFERING;
 };
 
 function onVideoShown() {
@@ -50,7 +49,7 @@ function userSetPlaying(playing) {
 const togglePlay = () => userSetPlaying(!isPlayingNow());
 
 function userSeek(t) {
-  if (!videoActive()) return;
+  if (!videoActive() || player.isLive()) return;
   suppress(1200);
   player.seekTo(t, true);
   lastState = { ...lastState, time: t, at: performance.now() };
@@ -116,10 +115,13 @@ setInterval(() => {
   const dur = player.getDuration() || 0;
   const cur = player.getCurrentTime() || 0;
   const seek = $('#vSeek');
+  const live = player.isLive();
+  seek.disabled = live;
+  $('#vctrl').classList.toggle('is-live', live);
   seek.max = dur;
   if (!seekDragging) { seek.value = cur; $('#vCur').textContent = fmtTime(cur); }
   seek.style.setProperty('--pct', dur ? `${(Number(seek.value) / dur) * 100}%` : '0%');
-  $('#vDur').textContent = fmtTime(dur);
+  $('#vDur').textContent = live ? '🔴 LIVE' : fmtTime(dur);
   $('#vPlay').textContent = isPlayingNow() ? '❚❚' : '▶';
   $('#vMute').textContent = player.isMuted() ? '🔇' : '🔊';
   // If the shield was lifted so a phone could tap YouTube's own play button, put it back once playing.

@@ -72,7 +72,17 @@ const rooms = new Map();
 
 const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Guest';
-const isVideoId = (id) => /^[A-Za-z0-9_-]{11}$/.test(String(id || ''));
+// Video keys: yt:ID, vimeo:ID[/hash], twv:VOD_ID, twc:channel, file:https://…  (bare 11-char = YouTube)
+function cleanVideoKey(k) {
+  k = String(k || '');
+  if (/^[A-Za-z0-9_-]{11}$/.test(k)) return `yt:${k}`;
+  if (/^yt:[A-Za-z0-9_-]{11}$/.test(k) || /^vimeo:\d{1,12}(\/[a-f0-9]{6,20})?$/.test(k)
+    || /^twv:\d{1,15}$/.test(k) || /^twc:[a-z0-9_]{3,25}$/.test(k)) return k;
+  if (k.startsWith('file:') && k.length <= 2048 && !/\s/.test(k)) {
+    try { if (new URL(k.slice(5)).protocol === 'https:') return k; } catch {}
+  }
+  return null;
+}
 const FONTS = new Set(['Inter', 'Space Grotesk', 'Comic Neue', 'Bangers', 'Pacifico', 'Press Start 2P', 'Courier Prime', 'Permanent Marker', 'Caveat']);
 function cleanStyle(st) {
   const out = {};
@@ -150,9 +160,10 @@ io.on('connection', (socket) => {
   });
 
   // ---- Watch together ----
-  socket.on('video:load', ({ id } = {}) => {
+  socket.on('video:load', ({ id: raw } = {}) => {
     const r = room();
-    if (!r || !isVideoId(id)) return;
+    const id = cleanVideoKey(raw);
+    if (!r || !id) return;
     r.video = { id, playing: true, time: 0, updatedAt: Date.now() };
     io.to(code).emit('video:state', { ...liveVideo(r.video), by: name, loaded: true });
     sys(code, `${name} put on a new video`);

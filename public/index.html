@@ -58,7 +58,7 @@
         <div id="emptyScreen" class="empty">
           <div>
             <h2>Nothing playing yet</h2>
-            <p>Paste a YouTube link below. Everyone in the room watches in sync.</p>
+            <p>Paste a video link below: YouTube, Vimeo, Twitch, Google Drive, Dropbox, or any direct video file (.mp4, .webm, .m3u8). Everyone watches in sync.</p>
           </div>
         </div>
         <button id="tapToPlay" class="tapcover hidden"><span>▶</span>Tap to start watching</button>
@@ -69,7 +69,7 @@
       </div>
 
       <form id="loadForm" class="loadbar">
-        <input id="urlInput" placeholder="Paste a YouTube link…" autocomplete="off" />
+        <input id="urlInput" placeholder="Paste a video link: YouTube, Vimeo, Twitch, .mp4…" autocomplete="off" />
         <button class="primary">Play for everyone</button>
         <button type="button" id="syncBtn" class="ghost" title="Jump to where the room is">Re-sync</button>
       </form>
@@ -159,6 +159,7 @@
   </section>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="players.js"></script>
   <script src="app.js"></script>
   <script src="features.js"></script>
 </body>
