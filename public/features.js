@@ -152,6 +152,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea, select, [contenteditable]')) return;
   if (e.key === ' ' || e.key === 'k') { e.preventDefault(); togglePlay(); showControls(); }
   if (e.key === 'f') toggleFullscreen();
+  if (e.key === 'm' && localStream) toggleMic();
   if (e.key === 'Escape') { setPseudoFs(false); closeSheets(); }
 });
 

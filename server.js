@@ -97,7 +97,7 @@ const MEME_BYTES = 10e6;
 const MEME_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 
 function getRoom(code) {
-  if (!rooms.has(code)) rooms.set(code, { users: new Map(), video: null, broadcasters: new Set(), chat: [], memes: [] });
+  if (!rooms.has(code)) rooms.set(code, { users: new Map(), video: null, broadcasters: new Set(), liveMedia: new Map(), chat: [], memes: [] });
   return rooms.get(code);
 }
 
@@ -130,6 +130,7 @@ io.on('connection', (socket) => {
     const r = room();
     if (!r || !r.broadcasters.has(socket.id)) return;
     r.broadcasters.delete(socket.id);
+    r.liveMedia.delete(socket.id);
     io.to(code).emit('live:ended', { id: socket.id });
     io.to(code).emit('roster', roster(r));
     sys(code, `${name} ended the live stream`);
@@ -152,7 +153,7 @@ io.on('connection', (socket) => {
       video: liveVideo(r.video),
       chat: r.chat.slice(-60),
       memes: r.memes,
-      broadcasters: [...r.broadcasters].map((id) => ({ id, name: r.users.get(id)?.name })),
+      broadcasters: [...r.broadcasters].map((id) => ({ id, name: r.users.get(id)?.name, ...(r.liveMedia.get(id) || {}) })),
     });
     io.to(code).emit('roster', roster(r));
     socket.to(code).emit('presence', { type: 'join', name, line: entrance });
@@ -224,6 +225,7 @@ io.on('connection', (socket) => {
       return ack?.({ error: `${MAX_LIVE} people are already live — wait for someone to stop` });
     }
     r.broadcasters.add(socket.id);
+    r.liveMedia.set(socket.id, { mic: true, cam: true });
     ack?.({ ok: true });
     socket.to(code).emit('live:started', { id: socket.id, name });
     socket.to(code).emit('presence', { type: 'live', name });
@@ -232,6 +234,15 @@ io.on('connection', (socket) => {
   });
 
   socket.on('live:stop', endLive);
+
+  // Someone who's live muted/unmuted their mic or turned their camera off/on.
+  socket.on('live:media', ({ mic, cam } = {}) => {
+    const r = room();
+    if (!r?.broadcasters.has(socket.id)) return;
+    const m = { mic: mic !== false, cam: cam !== false };
+    r.liveMedia.set(socket.id, m);
+    socket.to(code).emit('live:media', { id: socket.id, ...m });
+  });
 
   socket.on('live:watch', ({ id } = {}) => {
     const r = room();

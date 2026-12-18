@@ -294,6 +294,11 @@ async function startLive(kind) {
     addTile(myId, 'You', localStream, true);
     $('#camBtn').classList.add('hidden'); $('#screenBtn').classList.add('hidden'); $('#stopBtn').classList.remove('hidden');
     localStream.getVideoTracks()[0].onended = stopLive; // browser "Stop sharing" button
+    liveKind = kind;
+    micOn = true; camOn = true;
+    $('#micBtn').classList.toggle('hidden', localStream.getAudioTracks().length === 0); // screen share may have no audio
+    $('#vidBtn').classList.remove('hidden');
+    updateMediaButtons();
   });
 }
 
@@ -305,6 +310,49 @@ function stopLive() {
   [...peers.keys()].filter((k) => k.startsWith(`${myId}>`)).forEach(closePeer);
   removeTile(myId);
   $('#camBtn').classList.remove('hidden'); $('#screenBtn').classList.remove('hidden'); $('#stopBtn').classList.add('hidden');
+  $('#micBtn').classList.add('hidden'); $('#vidBtn').classList.add('hidden');
+}
+
+// ---------- Mute mic / camera off while live ----------
+let micOn = true;
+let camOn = true;
+let liveKind = 'camera';
+function updateMediaButtons() {
+  $('#micBtn').textContent = micOn ? '🎙️ Mute' : '🔇 Unmute';
+  $('#micBtn').classList.toggle('off', !micOn);
+  const screen = liveKind === 'screen';
+  $('#vidBtn').textContent = camOn ? (screen ? '🙈 Hide screen' : '📷 Camera off') : (screen ? '🖥️ Show screen' : '📷 Camera on');
+  $('#vidBtn').classList.toggle('off', !camOn);
+  setTileMedia(myId, { mic: micOn, cam: camOn });
+}
+function sendMedia() {
+  socket.emit('live:media', { mic: micOn, cam: camOn });
+  updateMediaButtons();
+}
+function toggleMic() {
+  if (!localStream || !localStream.getAudioTracks().length) return;
+  micOn = !micOn;
+  localStream.getAudioTracks().forEach((t) => (t.enabled = micOn));
+  sendMedia();
+  toast(micOn ? '🎙️ Mic on' : '🔇 You\'re muted');
+}
+function toggleCam() {
+  if (!localStream) return;
+  camOn = !camOn;
+  localStream.getVideoTracks().forEach((t) => (t.enabled = camOn));
+  sendMedia();
+}
+$('#micBtn').onclick = toggleMic;
+$('#vidBtn').onclick = toggleCam;
+socket.on('live:media', ({ id, mic, cam }) => setTileMedia(id, { mic, cam }));
+
+function setTileMedia(id, { mic, cam }) {
+  const t = tileOf(id);
+  if (!t) return;
+  t.querySelector('.flags').textContent = mic === false ? '🔇' : '';
+  t.querySelector('.flags').title = mic === false ? 'Muted' : '';
+  t.querySelector('.camoff').classList.toggle('hidden', cam !== false);
+  t.querySelector('.camoff span').textContent = id === myId ? 'Your camera is off' : 'Camera off';
 }
 
 $('#camBtn').onclick = () => startLive('camera');
@@ -324,9 +372,10 @@ socket.on('live:viewer', async ({ id }) => {
 socket.on('live:viewer-left', ({ id }) => closePeer(keyOf(myId, id)));
 
 // Someone else went live -> make a tile and ask for their stream.
-function onLiveStarted({ id, name }) {
+function onLiveStarted({ id, name, mic, cam }) {
   if (id === myId) return;
   addTile(id, name, null, false);
+  setTileMedia(id, { mic, cam });
   socket.emit('live:watch', { id });
 }
 socket.on('live:started', onLiveStarted);
@@ -373,12 +422,13 @@ function addTile(id, name, stream, isSelf) {
     t = document.createElement('div');
     t.className = 'tile';
     t.id = `tile-${id}`;
-    t.innerHTML = '<div class="live-head"><span class="badge">LIVE</span> <span class="nm"></span></div>'
-      + '<video autoplay playsinline muted></video><div class="status hidden"></div><button class="chip unmute">🔇 Unmute</button>';
+    t.innerHTML = '<div class="live-head"><span class="badge">LIVE</span> <span class="nm"></span> <span class="flags"></span></div>'
+      + '<video autoplay playsinline muted></video><div class="camoff hidden"><b>📷</b><span>Camera off</span></div>'
+      + '<div class="status hidden"></div><button class="chip unmute">🔈 Tap for sound</button>';
     const v = t.querySelector('video');
     const b = t.querySelector('button');
     if (isSelf) b.remove();
-    else b.onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); b.textContent = v.muted ? '🔇 Unmute' : '🔊 Sound on'; };
+    else b.onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); b.textContent = v.muted ? '🔈 Tap for sound' : '🔊 Sound on'; };
     // Your own tile first, then others in the order they went live.
     isSelf ? $('#liveGrid').prepend(t) : $('#liveGrid').appendChild(t);
   }

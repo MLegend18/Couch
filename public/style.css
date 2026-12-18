@@ -258,3 +258,10 @@ body.light .sheet, body.light .chat, body.light .reactions { box-shadow: 0 2px 1
 
 .vctrl.is-live .vseek { opacity: .35; }
 .vctrl.is-live #vDur { color: var(--live); font-weight: 700; min-width: 64px; }
+
+/* Mute / camera off */
+#micBtn.off, #vidBtn.off { background: color-mix(in srgb, var(--live) 18%, var(--panel-2)); border-color: var(--live); color: var(--text); font-weight: 600; }
+.live-head .flags { font-size: 14px; margin-left: 2px; }
+.tile .camoff { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 25%, #111) 0%, #0b0a0d 75%); color: #fff; font-size: 13px; }
+.tile .camoff b { font-size: 32px; opacity: .8; }
