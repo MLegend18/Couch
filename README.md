@@ -38,7 +38,22 @@ Free Render services go to sleep when no one is using them, so the first visit a
   - Netflix, Hulu, Disney+, Prime, Max, TikTok, Instagram, Facebook and X don't let other websites play their videos. Use **Share screen** on a computer for those (note: Netflix-style paid services usually show black when screen-shared).
 - **Go live** with camera or screen: up to 4 people at once. While live you can **mute your mic** (button or the M key) and **turn your camera off / hide your screen**; everyone sees a 🔇 or "Camera off" on your tile.
 - **Reactions:** quick emoji bar (remembers your recent ones), a full emoji drawer (including a 🌶️ Spicy section), and **meme reactions**: upload your own memes to the room, or search GIFs
+- **Do things to people:** click anyone's name (top bar or chat) to hit them with a pie, slap them with a wet fish, Uno-reverse them, send a gift emoji, or give them an award. It shows in chat ("Shawn hits Bob in the face with a pie") and the target gets a full-screen effect. Gifts and awards collect on each person's shelf; award winners get a 🏆 next to their name.
 - **Customize** (🎨 button): color themes plus your own colors, dark or light mode, your chat name color, font, bold, text size, and a custom entrance line for your join banner
+
+## Add your own actions and awards
+
+Everything in the click-a-name menu comes from `public/actions.json`. Add a line to `awards` (or `actions`) like:
+
+```json
+{ "id": "couch-potato", "emoji": "🥔", "label": "Couch Potato", "text": "{from} gives {to} the Couch Potato award", "effect": "award" }
+```
+
+- `id`: unique, lowercase, no spaces
+- `{from}` / `{to}` become people's names
+- `effect`: `splat` (add a `color`), `shake`, `hearts`, `rain`, `pop`, `spin`, or `award`
+
+Commit the change to GitHub and Render updates the site automatically.
 
 ## Turn on GIF search (optional, free)
 

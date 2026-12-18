@@ -105,6 +105,7 @@
   </div>
 
   <div id="toast" class="toast"></div>
+  <div id="fx" class="fx"></div>
 
   <!-- Pop-up sheets -->
   <div id="backdrop" class="backdrop hidden"></div>
@@ -131,6 +132,19 @@
       <div id="gifGrid" class="memegrid gifs"></div>
       <p class="fine">Powered by GIPHY</p>
     </div>
+  </section>
+
+  <section id="actSheet" class="sheet hidden" aria-label="Actions">
+    <header><h3 id="actName">Someone</h3><button class="close" title="Close">✕</button></header>
+    <div id="actShelf" class="shelf"></div>
+    <h4>Do something</h4>
+    <div id="actActions" class="act-grid"></div>
+    <div id="actAwardsWrap">
+      <h4>Give an award</h4>
+      <div id="actAwards" class="act-grid"></div>
+    </div>
+    <h4>Send a gift</h4>
+    <div id="actGifts" class="gift-row"></div>
   </section>
 
   <section id="customSheet" class="sheet hidden" aria-label="Customize">
@@ -164,5 +178,6 @@
   <script src="players.js"></script>
   <script src="app.js"></script>
   <script src="features.js"></script>
+  <script src="social.js"></script>
 </body>
 </html>

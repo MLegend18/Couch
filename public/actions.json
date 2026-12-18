@@ -1,0 +1,23 @@
+{
+  "_help": "Edit this list to add actions and awards. {from} and {to} become people's names. effect is one of: splat, shake, hearts, rain, pop, spin, award. color is only used by splat.",
+  "actions": [
+    { "id": "pie", "emoji": "🥧", "label": "Pie to the face", "text": "{from} hits {to} in the face with a pie", "effect": "splat", "color": "#fff1cf" },
+    { "id": "tomato", "emoji": "🍅", "label": "Throw a tomato", "text": "{from} throws a tomato at {to}", "effect": "splat", "color": "#e8392b" },
+    { "id": "water", "emoji": "💦", "label": "Splash water", "text": "{from} splashes {to} with water", "effect": "splat", "color": "#7cc8ff" },
+    { "id": "fish", "emoji": "🐟", "label": "Wet fish slap", "text": "{from} slaps {to} with a wet fish", "effect": "shake" },
+    { "id": "poke", "emoji": "👉", "label": "Poke", "text": "{from} pokes {to}", "effect": "shake" },
+    { "id": "popcorn", "emoji": "🍿", "label": "Throw popcorn", "text": "{from} throws popcorn at {to}", "effect": "rain" },
+    { "id": "salt", "emoji": "🧂", "label": "Pour salt", "text": "{from} pours salt on {to}", "effect": "rain" },
+    { "id": "hug", "emoji": "🤗", "label": "Big hug", "text": "{from} gives {to} a big hug", "effect": "hearts" },
+    { "id": "highfive", "emoji": "✋", "label": "High five", "text": "{from} high-fives {to}", "effect": "pop" },
+    { "id": "shush", "emoji": "🤫", "label": "Shush", "text": "{from} tells {to} to hush", "effect": "pop" },
+    { "id": "sideeye", "emoji": "👀", "label": "Side-eye", "text": "{from} side-eyes {to}", "effect": "pop" },
+    { "id": "uno", "emoji": "🔄", "label": "Uno reverse", "text": "{from} pulls an Uno reverse card on {to}", "effect": "spin" }
+  ],
+  "awards": [
+    { "id": "main-character", "emoji": "🎬", "label": "Main Character", "text": "{from} gives {to} the Main Character award", "effect": "award" },
+    { "id": "biggest-hater", "emoji": "🧂", "label": "Biggest Hater", "text": "{from} gives {to} the Biggest Hater award", "effect": "award" },
+    { "id": "always-late", "emoji": "⏰", "label": "Always Late", "text": "{from} gives {to} the Always Late award", "effect": "award" }
+  ],
+  "gifts": ["🌹", "💐", "🎁", "👑", "💎", "🔥", "💯", "❤️", "🍿", "🍆", "🍑", "🧃"]
+}

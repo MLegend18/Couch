@@ -40,6 +40,7 @@ $('#joinForm').onsubmit = (e) => {
     res.chat.forEach(addMessage);
     if (res.video) applyState(res.video);
     res.broadcasters.forEach(onLiveStarted);
+    onJoinedSocial(res);
     onJoinedExtras(res);
   });
 };
@@ -55,9 +56,13 @@ socket.on('roster', (list) => {
   const box = $('#people');
   box.innerHTML = '';
   list.forEach((p) => {
-    const el = document.createElement('span');
+    const el = document.createElement('button');
     el.className = 'person' + (p.id === myId ? ' me' : '') + (p.live ? ' live' : '');
     el.textContent = p.id === myId ? `${p.name} (you)` : p.name;
+    const awards = (shelves.get(p.name) || []).filter((x) => x.award).reduce((n, x) => n + x.count, 0);
+    if (awards) el.textContent += ` 🏆${awards > 1 ? awards : ''}`;
+    el.title = `Do something to ${p.name}`;
+    el.onclick = () => openActions(p.id, p.name);
     box.appendChild(el);
   });
 });
@@ -65,12 +70,18 @@ socket.on('roster', (list) => {
 function addMessage(m) {
   const li = document.createElement('li');
   if (m.sys) { li.className = 'sys'; li.textContent = m.text; }
-  else {
+  else if (m.act) {
+    li.className = `act${m.kind === 'award' ? ' award' : ''}`;
+    const e = document.createElement('span'); e.className = 'act-emoji'; e.textContent = m.emoji;
+    const t = document.createElement('span'); t.textContent = m.text;
+    li.append(e, t);
+  } else {
     const b = document.createElement('b');
     b.textContent = m.name;
     const t = document.createElement('span');
     t.textContent = m.text;
     styleMessage(b, t, m.style);
+    if (m.id) { b.classList.add('who'); b.title = `Do something to ${m.name}`; b.onclick = () => openActions(m.id, m.name); }
     li.append(b, t);
   }
   const list = $('#messages');
@@ -79,6 +90,7 @@ function addMessage(m) {
   if (atBottom) list.scrollTop = list.scrollHeight;
 }
 socket.on('chat', addMessage);
+socket.on('act', (m) => { if (m.kind === 'award') socket.emit('roster:refresh'); });
 $('#chatForm').onsubmit = (e) => {
   e.preventDefault();
   const t = $('#chatInput').value.trim();

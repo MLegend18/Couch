@@ -318,7 +318,9 @@ Object.entries(EMOJI_SETS).forEach(([name, list]) => {
     const b = document.createElement('button');
     b.textContent = e;
     b.onclick = () => {
-      if (emojiMode === 'chat') {
+      if (emojiMode === 'gift') {
+        sendGift(e);
+      } else if (emojiMode === 'chat') {
         const inp = $('#chatInput');
         inp.value = (inp.value + e).slice(0, 500);
         closeSheets(); inp.focus();

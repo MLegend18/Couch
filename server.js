@@ -9,6 +9,8 @@ const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
 const crypto = require('crypto');
+const ACTIONS = require('./public/actions.json');
+const ACTION_MAP = new Map([...ACTIONS.actions.map((a) => [a.id, { ...a, kind: 'action' }]), ...ACTIONS.awards.map((a) => [a.id, { ...a, kind: 'award' }])]);
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -97,7 +99,7 @@ const MEME_BYTES = 10e6;
 const MEME_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 
 function getRoom(code) {
-  if (!rooms.has(code)) rooms.set(code, { users: new Map(), video: null, broadcasters: new Set(), liveMedia: new Map(), chat: [], memes: [] });
+  if (!rooms.has(code)) rooms.set(code, { users: new Map(), video: null, broadcasters: new Set(), liveMedia: new Map(), chat: [], memes: [], shelves: new Map() });
   return rooms.get(code);
 }
 
@@ -153,6 +155,7 @@ io.on('connection', (socket) => {
       video: liveVideo(r.video),
       chat: r.chat.slice(-60),
       memes: r.memes,
+      shelves: Object.fromEntries([...r.shelves].map(([n, m]) => [n, [...m.values()]])),
       broadcasters: [...r.broadcasters].map((id) => ({ id, name: r.users.get(id)?.name, ...(r.liveMedia.get(id) || {}) })),
     });
     io.to(code).emit('roster', roster(r));
@@ -183,7 +186,7 @@ io.on('connection', (socket) => {
   // ---- Chat + reactions ----
   socket.on('chat', ({ text, style } = {}) => {
     const t = String(text || '').trim().slice(0, 500);
-    if (room() && t) pushChat(code, { name, text: t, ts: Date.now(), style: cleanStyle(style) });
+    if (room() && t) pushChat(code, { id: socket.id, name, text: t, ts: Date.now(), style: cleanStyle(style) });
   });
 
   // Light flood protection for reactions and memes.
@@ -192,6 +195,41 @@ io.on('connection', (socket) => {
 
   socket.on('react', ({ emoji } = {}) => {
     if (room() && isEmoji(emoji) && !tooFast()) io.to(code).emit('react', { emoji, name });
+  });
+
+  // ---- Actions on people: pie to the face, gifts, awards ----
+  let lastAct = 0;
+  socket.on('act', ({ to, action, emoji } = {}) => {
+    const r = room();
+    const target = r?.users.get(to);
+    if (!target) return;
+    const now = Date.now();
+    if (now - lastAct < 1200) return; // cooldown so nobody gets spammed
+    lastAct = now;
+    let em, text, effect, kind, label, color;
+    if (action === 'gift') {
+      if (!isEmoji(emoji)) return;
+      em = emoji; kind = 'gift'; effect = 'gift'; label = emoji;
+      text = `${name} sent ${target.name} ${emoji}`;
+    } else {
+      const a = ACTION_MAP.get(action);
+      if (!a) return;
+      em = a.emoji; kind = a.kind; effect = a.effect; label = a.label; color = a.color;
+      text = a.text.split('{from}').join(name).split('{to}').join(target.name);
+    }
+    let shelf;
+    if (kind === 'gift' || kind === 'award') {
+      if (!r.shelves.has(target.name)) r.shelves.set(target.name, new Map());
+      const m = r.shelves.get(target.name);
+      const key = kind === 'award' ? `award:${action}` : `gift:${em}`;
+      const item = m.get(key) || { emoji: em, label: kind === 'award' ? label : '', award: kind === 'award', count: 0 };
+      item.count += 1;
+      m.set(key, item);
+      shelf = [...m.values()];
+    }
+    const msg = { act: true, text, emoji: em, effect, color, kind, label, fromId: socket.id, from: name, toId: to, toName: target.name, ts: now };
+    io.to(code).emit('act', { ...msg, shelf });
+    pushChat(code, msg);
   });
 
   // ---- Meme reactions ----
@@ -232,6 +270,8 @@ io.on('connection', (socket) => {
     io.to(code).emit('roster', roster(r));
     sys(code, `${name} went live 🔴`);
   });
+
+  socket.on('roster:refresh', () => { const r = room(); if (r) socket.emit('roster', roster(r)); });
 
   socket.on('live:stop', endLive);
 
