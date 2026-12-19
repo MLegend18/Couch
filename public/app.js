@@ -304,6 +304,7 @@ async function startLive(kind) {
   socket.emit('live:start', null, (res) => {
     if (res?.error) { stopTracks(); return toast(res.error); }
     addTile(myId, 'You', localStream, true);
+    tileOf(myId)?.classList.toggle('mirror', kind === 'camera'); // selfie view, like a mirror
     $('#camBtn').classList.add('hidden'); $('#screenBtn').classList.add('hidden'); $('#stopBtn').classList.remove('hidden');
     localStream.getVideoTracks()[0].onended = stopLive; // browser "Stop sharing" button
     liveKind = kind;
@@ -436,9 +437,24 @@ function addTile(id, name, stream, isSelf) {
     t.id = `tile-${id}`;
     t.innerHTML = '<div class="live-head"><span class="badge">LIVE</span> <span class="nm"></span> <span class="flags"></span></div>'
       + '<video autoplay playsinline muted></video><div class="camoff hidden"><b>📷</b><span>Camera off</span></div>'
-      + '<div class="status hidden"></div><button class="chip unmute">🔈 Tap for sound</button>';
+      + '<div class="status hidden"></div><button class="chip unmute">🔈 Tap for sound</button>'
+      + '<button class="spotbtn" title="Make bigger">⤢</button>';
     const v = t.querySelector('video');
-    const b = t.querySelector('button');
+    const b = t.querySelector('.unmute');
+    // Shape the tile like the camera: phones send tall video, laptops wide.
+    const fit = () => {
+      if (!v.videoWidth || !v.videoHeight) return;
+      const ar = Math.min(16 / 9, Math.max(9 / 16, v.videoWidth / v.videoHeight));
+      t.style.setProperty('--ar', ar.toFixed(4));
+      t.classList.toggle('portrait', ar < 1);
+    };
+    v.addEventListener('loadedmetadata', fit);
+    v.addEventListener('resize', fit);
+    // Tap a camera (or the ⤢ button) to make it big.
+    t.querySelector('.spotbtn').onclick = (e) => { e.stopPropagation(); toggleSpot(t); };
+    v.onclick = () => toggleSpot(t);
+    t.querySelector('.camoff').onclick = () => toggleSpot(t);
+    b.addEventListener('click', (e) => e.stopPropagation());
     if (isSelf) b.remove();
     else b.onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); b.textContent = v.muted ? '🔈 Tap for sound' : '🔊 Sound on'; };
     // Your own tile first, then others in the order they went live.
@@ -464,7 +480,40 @@ function setTileStream(id, stream) {
   v.srcObject = stream;
   v.play().catch(() => {});
 }
-function removeTile(id) { tileOf(id)?.remove(); updateGrid(); }
+function removeTile(id) {
+  const t = tileOf(id);
+  if (t?.classList.contains('spot')) unspot(t);
+  t?.remove();
+  updateGrid();
+}
+
+// ---------- Spotlight: one camera big ----------
+const isPhone = () => matchMedia('(max-width: 860px)').matches;
+function toggleSpot(t) {
+  const wasOn = t.classList.contains('spot');
+  document.querySelectorAll('.tile.spot').forEach(unspot);
+  if (wasOn) return;
+  t.classList.add('spot');
+  t.querySelector('.spotbtn').textContent = '✕';
+  t.querySelector('.spotbtn').title = 'Make smaller';
+  document.body.classList.add('spotlit');
+  placeSpot(t);
+}
+function unspot(t) {
+  t.classList.remove('spot');
+  ['left', 'top', 'width', 'height'].forEach((k) => (t.style[k] = ''));
+  t.querySelector('.spotbtn').textContent = '⤢';
+  t.querySelector('.spotbtn').title = 'Make bigger';
+  if (!document.querySelector('.tile.spot')) document.body.classList.remove('spotlit');
+}
+// On a computer the big camera sits over the video area; on a phone it fills the screen.
+function placeSpot(t) {
+  if (isPhone()) { ['left', 'top', 'width', 'height'].forEach((k) => (t.style[k] = '')); return; }
+  const r = $('.screen').getBoundingClientRect();
+  Object.assign(t.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+}
+window.addEventListener('resize', () => { const t = document.querySelector('.tile.spot'); if (t) placeSpot(t); });
+window.addEventListener('scroll', () => { const t = document.querySelector('.tile.spot'); if (t && !isPhone()) placeSpot(t); }, { passive: true });
 function updateGrid() {
   const g = $('#liveGrid');
   g.classList.toggle('hidden', g.children.length === 0);

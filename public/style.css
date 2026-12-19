@@ -89,11 +89,11 @@ form label input { margin-top: 6px; }
 
 /* Side */
 .side { grid-area: side; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.livegrid { display: grid; gap: 8px; }
+.livegrid { display: grid; gap: 8px; align-items: start; }
 .livegrid.multi { grid-template-columns: 1fr 1fr; }
 .livegrid.multi .unmute { font-size: 11px; padding: 4px 8px; }
 .tile { position: relative; background: #000; border: 1px solid var(--live); border-radius: var(--radius); overflow: hidden; }
-.tile video { width: 100%; display: block; aspect-ratio: 16/9; object-fit: contain; background: #000; }
+.tile video { width: 100%; display: block; aspect-ratio: var(--ar, 16/9); max-height: 380px; object-fit: contain; background: #000; cursor: zoom-in; }
 .live-head { position: absolute; top: 8px; left: 8px; z-index: 1; font-size: 13px; text-shadow: 0 1px 3px #000; }
 .badge { background: var(--live); color: #fff; font-weight: 700; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
 .unmute { position: absolute; bottom: 8px; right: 8px; }
@@ -332,3 +332,37 @@ body.fx-shake .app { animation: shake .6s cubic-bezier(.36,.07,.19,.97); }
 .fx-award small { color: #e8d9b0; font-size: 14px; }
 
 @media (prefers-reduced-motion: reduce) { body.fx-shake .app { animation: none; } }
+
+/* ---------- Bigger, phone-friendly cameras ---------- */
+.tile.mirror video { transform: scaleX(-1); }
+.spotbtn { position: absolute; top: 6px; right: 6px; z-index: 2; width: 34px; height: 34px; padding: 0; border-radius: 50%;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 16px; border: 1px solid rgba(255,255,255,.25); }
+.spotbtn:hover { background: rgba(0,0,0,.8); }
+.tile .camoff { cursor: zoom-in; }
+
+/* Spotlight (big camera) */
+.tile.spot { position: fixed; z-index: 55; border-radius: var(--radius); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.tile.spot video { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; cursor: zoom-out; }
+.tile.spot .live-head { font-size: 15px; top: 12px; left: 12px; }
+.tile.spot .spotbtn { width: 42px; height: 42px; font-size: 18px; top: 10px; right: 10px; }
+.tile.spot .unmute { bottom: 14px; right: 14px; font-size: 15px; padding: 8px 14px; }
+
+@media (max-width: 860px) {
+  /* Swipeable row of big camera cards instead of a cramped grid */
+  .livegrid, .livegrid.multi { display: flex; grid-template-columns: none; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
+    margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; align-items: center; }
+  .livegrid::-webkit-scrollbar { display: none; }
+  .livegrid.hidden { display: none !important; }
+  .livegrid .tile { flex: 0 0 auto; scroll-snap-align: center; aspect-ratio: var(--ar, 16/9);
+    width: min(calc(50vh * var(--ar, 1.7778)), calc(100vw - 32px)); }
+  .livegrid.multi .tile { width: min(calc(46vh * var(--ar, 1.7778)), calc(100vw - 72px)); }
+  .livegrid:not(.multi) .tile { margin: 0 auto; }
+  .livegrid .tile video { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; }
+  .livegrid.multi .unmute { font-size: 12px; padding: 5px 10px; }
+  .live-head { font-size: 13px; }
+
+  /* Tap a camera: it fills the whole phone screen */
+  .tile.spot { inset: 0; width: 100% !important; height: 100% !important; max-width: none; aspect-ratio: auto; border-radius: 0; z-index: 70;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: #000; border: 0; }
+  body.spotlit { overflow: hidden; }
+}
