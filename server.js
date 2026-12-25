@@ -20,6 +20,19 @@ const io = new Server(server, { maxHttpBufferSize: 3e6 }); // room for meme uplo
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/health', (_req, res) => res.send('ok'));
 
+// Meme images are served as normal (browser-cached) files so they don't clog the live connection.
+app.get('/meme/:room/:id', (req, res) => {
+  const r = rooms.get(cleanCode(req.params.room));
+  const m = r?.memes.find((x) => x.id === req.params.id);
+  if (!m) return res.status(404).end();
+  if (!m.buf) {
+    const [, type, b64] = m.data.match(/^data:(image\/[a-z]+);base64,(.*)$/) || [];
+    m.type = type; m.buf = Buffer.from(b64 || '', 'base64');
+  }
+  res.set({ 'Content-Type': m.type, 'Cache-Control': 'public, max-age=86400, immutable' });
+  res.send(m.buf);
+});
+
 // ---- Relay (TURN) servers for live video ----
 // Phones on cell data and some home routers can't connect browser-to-browser directly.
 // A TURN relay fixes that. Set METERED_APP and METERED_API_KEY (free at metered.ca) in Render.
@@ -154,7 +167,7 @@ io.on('connection', (socket) => {
       room: code,
       video: liveVideo(r.video),
       chat: r.chat.slice(-60),
-      memes: r.memes,
+      memes: r.memes.map(({ id, by }) => ({ id, by })),
       shelves: Object.fromEntries([...r.shelves].map(([n, m]) => [n, [...m.values()]])),
       broadcasters: [...r.broadcasters].map((id) => ({ id, name: r.users.get(id)?.name, ...(r.liveMedia.get(id) || {}) })),
     });
@@ -241,9 +254,9 @@ io.on('connection', (socket) => {
     }
     const m = { id: crypto.randomUUID().slice(0, 8), data, by: name };
     r.memes.push(m);
-    let total = r.memes.reduce((n, x) => n + x.data.length, 0);
+    let total = r.memes.reduce((n, x) => n + x.data.length, 0); // (buf is a cache of data, not counted twice)
     while (r.memes.length > MEME_MAX || total > MEME_BYTES) total -= r.memes.shift().data.length;
-    io.to(code).emit('meme:added', m);
+    io.to(code).emit('meme:added', { id: m.id, by: m.by });
     io.to(code).emit('meme:show', { id: m.id, name });
     ack?.({ ok: true, id: m.id });
   });

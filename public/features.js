@@ -338,7 +338,9 @@ $('#moreEmoji').onclick = () => { emojiMode = 'react'; $('#emojiTitle').textCont
 $('#chatEmoji').onclick = () => { emojiMode = 'chat'; $('#emojiTitle').textContent = 'Add to your message'; openSheet('emojiSheet'); };
 
 // ======================= Memes =======================
-const memes = new Map(); // id -> { data, by }
+const memes = new Map(); // id -> { id, by }
+// Meme images load over normal web requests (cached by the browser), not through the live connection.
+const memeUrl = (id) => `/meme/${encodeURIComponent(roomCode)}/${encodeURIComponent(id)}`;
 
 function addMemeTile(m) {
   if (memes.has(m.id)) return;
@@ -353,7 +355,7 @@ function addMemeTile(m) {
   b.dataset.meme = m.id;
   b.title = `Added by ${m.by}`;
   const img = document.createElement('img');
-  img.src = m.data; img.alt = 'meme'; img.loading = 'lazy';
+  img.src = memeUrl(m.id); img.alt = 'meme'; img.loading = 'lazy';
   b.appendChild(img);
   b.onclick = () => { socket.emit('meme:send', { id: m.id }); closeSheets(); };
   $('#memeGrid').insertBefore(b, $('#memeGrid .upload-tile').nextSibling);
@@ -365,7 +367,7 @@ function onJoinedExtras(res) {
 }
 
 socket.on('meme:show', ({ id, url, name }) => {
-  const src = id ? memes.get(id)?.data : url;
+  const src = id ? memeUrl(id) : url;
   if (!src) return;
   const layer = $('#memeLayer');
   const pop = document.createElement('div');

@@ -1,6 +1,6 @@
 // Couch client: lobby, synced YouTube player, chat, reactions, and WebRTC go-live.
 const $ = (s) => document.querySelector(s);
-const socket = io({ autoConnect: false });
+const socket = io({ autoConnect: false, transports: ['websocket', 'polling'], tryAllTransports: true }); // websocket first = faster
 
 let ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
 let hasRelay = false;
@@ -227,31 +227,36 @@ function applyState(s) {
 }
 socket.on('video:state', applyState);
 
-function emitState(playing) {
-  if (!lastState || currentId() !== lastState.id) return;
-  const time = player.getCurrentTime();
-  // Skip if nothing really changed (stops echo between viewers).
-  if (lastState.playing === playing && Math.abs(expectedTime() - time) < 1.2) return;
-  lastState = { id: lastState.id, playing, time, at: performance.now() };
-  socket.emit('video:state', { playing, time });
-}
-
+// The player's own events (buffering finishing, a phone pausing in the background…) are NOT broadcast.
+// Only real button presses (Couch's controls, in features.js) change the room — so one slow
+// connection can never drag everyone else backward.
 function onStateChange(e) {
   if (e.data === PS.PLAYING) $('#tapToPlay').classList.add('hidden');
-  if (applyingRemote) return;
-  if (e.data === PS.PLAYING) emitState(true);
-  else if (e.data === PS.PAUSED) emitState(false);
 }
 
-// Catch seeks while paused (no YouTube event fires) and correct drift while playing.
+// Gently keep up with the room. Never while buffering, at most once every 8 seconds,
+// and aim a little ahead so a slow connection has time to load.
+let lastCorrection = 0;
+let corrections = [];
+let warnedSlow = false;
 setInterval(() => {
   if (!playerReady || !lastState || applyingRemote || currentId() !== lastState.id || player.isLive()) return;
   const st = player.getPlayerState();
-  const diff = Math.abs(player.getCurrentTime() - expectedTime());
-  if (st === PS.PAUSED && !lastState.playing && diff > 1.5) emitState(false);
-  else if (st === PS.PLAYING && lastState.playing && diff > 2.5) {
-    suppress(900);
-    player.seekTo(expectedTime(), true);
+  const now = performance.now();
+  if (st === PS.PAUSED && !lastState.playing) {
+    if (Math.abs(player.getCurrentTime() - expectedTime()) > 1.5) { suppress(900); player.seekTo(expectedTime(), true); }
+    return;
+  }
+  if (st !== PS.PLAYING || !lastState.playing || now - lastCorrection < 8000) return;
+  const diff = player.getCurrentTime() - expectedTime();
+  if (Math.abs(diff) <= 2.5) return;
+  lastCorrection = now;
+  suppress(1500);
+  player.seekTo(expectedTime() + (diff < 0 ? 0.6 : 0), true);
+  corrections = corrections.filter((t) => now - t < 90000).concat(now);
+  if (corrections.length >= 4 && !warnedSlow) {
+    warnedSlow = true;
+    toast('Your connection is struggling to keep up. The video may lag behind for you — try Wi-Fi.', 6000);
   }
 }, 1000);
 
@@ -293,8 +298,11 @@ async function startLive(kind) {
   }
   try {
     localStream = kind === 'screen'
-      ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
-      : await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 }, width: { max: 1920 }, height: { max: 1080 } }, audio: true })
+      : await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' },
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
   } catch (err) {
     return toast(err.name === 'NotAllowedError'
       ? (inAppBrowser ? 'Open this link in Safari or Chrome to go live — this app blocks the camera.'
@@ -379,10 +387,30 @@ socket.on('live:viewer', async ({ id }) => {
   closePeer(key);
   const { pc } = makePeer(key, id);
   localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
+  pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') capBitrates(); });
   await pc.setLocalDescription(await pc.createOffer());
   signal(id, key, { sdp: pc.localDescription });
 });
-socket.on('live:viewer-left', ({ id }) => closePeer(keyOf(myId, id)));
+socket.on('live:viewer-left', ({ id }) => { closePeer(keyOf(myId, id)); capBitrates(); });
+
+// Your upload is shared between everyone watching you, so give each viewer a fair slice
+// instead of letting the phone try to send more than its connection can carry.
+function capBitrates() {
+  if (!localStream) return;
+  const out = [...peers.entries()].filter(([k]) => k.startsWith(`${myId}>`)).map(([, p]) => p.pc);
+  if (!out.length) return;
+  const screen = liveKind === 'screen';
+  const budget = screen ? 3_000_000 : 2_500_000; // bits per second, total
+  const each = Math.round(Math.max(250_000, Math.min(screen ? 2_500_000 : 1_500_000, budget / out.length)));
+  out.forEach((pc) => pc.getSenders().forEach((s) => {
+    if (s.track?.kind !== 'video') return;
+    const p = s.getParameters();
+    if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = each;
+    p.degradationPreference = screen ? 'maintain-resolution' : 'balanced';
+    s.setParameters(p).catch(() => {});
+  }));
+}
 
 // Someone else went live -> make a tile and ask for their stream.
 function onLiveStarted({ id, name, mic, cam }) {
