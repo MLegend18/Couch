@@ -269,19 +269,20 @@ io.on('connection', (socket) => {
   });
 
   // ---- Go live (WebRTC signaling relay; up to MAX_LIVE broadcasters per room) ----
-  socket.on('live:start', (_p, ack) => {
+  socket.on('live:start', (p, ack) => {
+    const kind = p?.kind === 'screen' ? 'screen' : 'camera';
     const r = room();
     if (!r) return ack?.({ error: 'Not in a room' });
     if (!r.broadcasters.has(socket.id) && r.broadcasters.size >= MAX_LIVE) {
       return ack?.({ error: `${MAX_LIVE} people are already live — wait for someone to stop` });
     }
     r.broadcasters.add(socket.id);
-    r.liveMedia.set(socket.id, { mic: true, cam: true });
+    r.liveMedia.set(socket.id, { mic: true, cam: true, kind });
     ack?.({ ok: true });
-    socket.to(code).emit('live:started', { id: socket.id, name });
-    socket.to(code).emit('presence', { type: 'live', name });
+    socket.to(code).emit('live:started', { id: socket.id, name, kind, mic: true, cam: true });
+    socket.to(code).emit('presence', { type: kind === 'screen' ? 'screen' : 'live', name });
     io.to(code).emit('roster', roster(r));
-    sys(code, `${name} went live 🔴`);
+    sys(code, kind === 'screen' ? `${name} is sharing their screen 🖥️` : `${name} went live 🔴`);
   });
 
   socket.on('roster:refresh', () => { const r = room(); if (r) socket.emit('roster', roster(r)); });
@@ -292,7 +293,7 @@ io.on('connection', (socket) => {
   socket.on('live:media', ({ mic, cam } = {}) => {
     const r = room();
     if (!r?.broadcasters.has(socket.id)) return;
-    const m = { mic: mic !== false, cam: cam !== false };
+    const m = { ...r.liveMedia.get(socket.id), mic: mic !== false, cam: cam !== false };
     r.liveMedia.set(socket.id, m);
     socket.to(code).emit('live:media', { id: socket.id, ...m });
   });

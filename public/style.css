@@ -366,3 +366,19 @@ body.fx-shake .app { animation: shake .6s cubic-bezier(.36,.07,.19,.97); }
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: #000; border: 0; }
   body.spotlit { overflow: hidden; }
 }
+
+/* ---------- Big window: shared screens (and any camera you choose) ---------- */
+.stagebtn { position: absolute; top: 6px; right: 46px; z-index: 2; width: 34px; height: 34px; padding: 0; border-radius: 50%;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 15px; border: 1px solid rgba(255,255,255,.25); }
+.stagebtn:hover { background: rgba(0,0,0,.8); }
+.stage-share { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.stage-share:empty { display: none; }
+.stage-share .tile { position: absolute; inset: 0; border: 0; border-radius: 0; pointer-events: auto; background: #000; }
+.stage-share .tile video { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; object-fit: contain; }
+.stage-share .tile .live-head { top: 12px; left: 12px; font-size: 15px; }
+.stage-share .tile .spotbtn { top: 10px; right: 10px; width: 40px; height: 40px; }
+.stage-share .tile .stagebtn { top: 10px; right: 58px; width: 40px; height: 40px; font-size: 17px; }
+.stage-share .tile .unmute { bottom: 14px; right: 14px; font-size: 14px; padding: 8px 14px; }
+body.staged .vctrl, body.staged #shield, body.staged #soundBtn, body.staged #tapToPlay { display: none !important; }
+.stage-share .tile.spot { position: fixed; inset: auto; } /* computer spotlight sets its own box */
+@media (max-width: 860px) { .stage-share .tile.spot { inset: 0; } }

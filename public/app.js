@@ -102,11 +102,11 @@ $('#chatForm').onsubmit = (e) => {
 // Pop-up banner when someone joins, leaves, or goes live.
 socket.on('presence', ({ type, name, line }) => {
   const el = document.createElement('div');
-  el.className = `banner ${type}`;
+  el.className = `banner ${type === 'screen' ? 'live' : type}`;
   const icon = document.createElement('span'); icon.className = 'big';
-  icon.textContent = type === 'join' ? '👋' : type === 'live' ? '🔴' : '🚪';
+  icon.textContent = type === 'join' ? '👋' : type === 'live' ? '🔴' : type === 'screen' ? '🖥️' : '🚪';
   const who = document.createElement('b'); who.textContent = name;
-  const what = type === 'join' ? ` ${line || 'just pulled up to the couch'}` : type === 'live' ? ' is live now' : ' left the room';
+  const what = type === 'join' ? ` ${line || 'just pulled up to the couch'}` : type === 'live' ? ' is live now' : type === 'screen' ? ' is sharing their screen' : ' left the room';
   el.append(icon, who, document.createTextNode(what));
   const box = $('#banners');
   box.appendChild(el);
@@ -309,9 +309,9 @@ async function startLive(kind) {
         : 'Camera was blocked. Allow camera access for this site in your browser settings, then try again.')
       : 'Could not start the camera — is another app using it?', 6000);
   }
-  socket.emit('live:start', null, (res) => {
+  socket.emit('live:start', { kind }, (res) => {
     if (res?.error) { stopTracks(); return toast(res.error); }
-    addTile(myId, 'You', localStream, true);
+    addTile(myId, kind === 'screen' ? 'You (sharing your screen)' : 'You', localStream, true);
     tileOf(myId)?.classList.toggle('mirror', kind === 'camera'); // selfie view, like a mirror
     $('#camBtn').classList.add('hidden'); $('#screenBtn').classList.add('hidden'); $('#stopBtn').classList.remove('hidden');
     localStream.getVideoTracks()[0].onended = stopLive; // browser "Stop sharing" button
@@ -413,9 +413,9 @@ function capBitrates() {
 }
 
 // Someone else went live -> make a tile and ask for their stream.
-function onLiveStarted({ id, name, mic, cam }) {
+function onLiveStarted({ id, name, mic, cam, kind }) {
   if (id === myId) return;
-  addTile(id, name, null, false);
+  addTile(id, name, null, false, kind);
   setTileMedia(id, { mic, cam });
   socket.emit('live:watch', { id });
 }
@@ -457,8 +457,9 @@ socket.on('rtc:signal', ({ from, data }) => {
 
 // ---------- Live tiles ----------
 const tileOf = (id) => document.getElementById(`tile-${id}`);
-function addTile(id, name, stream, isSelf) {
+function addTile(id, name, stream, isSelf, kind = 'camera') {
   let t = tileOf(id);
+  const isNew = !t;
   if (!t) {
     t = document.createElement('div');
     t.className = 'tile';
@@ -466,7 +467,8 @@ function addTile(id, name, stream, isSelf) {
     t.innerHTML = '<div class="live-head"><span class="badge">LIVE</span> <span class="nm"></span> <span class="flags"></span></div>'
       + '<video autoplay playsinline muted></video><div class="camoff hidden"><b>📷</b><span>Camera off</span></div>'
       + '<div class="status hidden"></div><button class="chip unmute">🔈 Tap for sound</button>'
-      + '<button class="spotbtn" title="Make bigger">⤢</button>';
+      + '<button class="spotbtn" title="Make bigger">⤢</button>'
+      + '<button class="stagebtn" title="Show in the big window">📺</button>';
     const v = t.querySelector('video');
     const b = t.querySelector('.unmute');
     // Shape the tile like the camera: phones send tall video, laptops wide.
@@ -483,14 +485,51 @@ function addTile(id, name, stream, isSelf) {
     v.onclick = () => toggleSpot(t);
     t.querySelector('.camoff').onclick = () => toggleSpot(t);
     b.addEventListener('click', (e) => e.stopPropagation());
+    // 📺 moves a camera or screen into the big window (and back). Not for your own (you'd see a mirror tunnel).
+    const sb = t.querySelector('.stagebtn');
+    if (isSelf) sb.remove();
+    else sb.onclick = (e) => { e.stopPropagation(); stagedId === id ? unstageTile(id) : stageTile(id); };
+    if (kind === 'screen') t.classList.add('screenshare');
     if (isSelf) b.remove();
     else b.onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); b.textContent = v.muted ? '🔈 Tap for sound' : '🔊 Sound on'; };
     // Your own tile first, then others in the order they went live.
     isSelf ? $('#liveGrid').prepend(t) : $('#liveGrid').appendChild(t);
   }
-  t.querySelector('.nm').textContent = isSelf ? 'You' : name;
+  t.querySelector('.nm').textContent = isSelf ? name : (kind === 'screen' ? `${name}'s screen` : name);
   if (stream) setTileStream(id, stream);
   else if (!isSelf) setTileStatus(id, 'Connecting…');
+  // A shared screen goes straight to the big window for everyone watching.
+  if (isNew && !isSelf && kind === 'screen') stageTile(id);
+  updateGrid();
+}
+
+// ---------- The big window ("stage") ----------
+let stagedId = null;
+function stageTile(id) {
+  const t = tileOf(id);
+  if (!t) return;
+  if (stagedId && stagedId !== id) unstageTile(stagedId);
+  if (t.classList.contains('spot')) unspot(t);
+  t.classList.add('staged');
+  $('#stage').appendChild(t);
+  stagedId = id;
+  document.body.classList.add('staged');
+  const sb = t.querySelector('.stagebtn');
+  sb.textContent = '⤡'; sb.title = 'Move to the side';
+  t.querySelector('video').play().catch(() => {});
+  updateGrid();
+}
+function unstageTile(id) {
+  const t = tileOf(id);
+  if (t) {
+    if (t.classList.contains('spot')) unspot(t);
+    t.classList.remove('staged');
+    $('#liveGrid').appendChild(t);
+    const sb = t.querySelector('.stagebtn');
+    if (sb) { sb.textContent = '📺'; sb.title = 'Show in the big window'; }
+    t.querySelector('video').play().catch(() => {});
+  }
+  if (stagedId === id) { stagedId = null; document.body.classList.remove('staged'); }
   updateGrid();
 }
 function setTileStatus(id, text, retry = false) {
@@ -511,6 +550,7 @@ function setTileStream(id, stream) {
 function removeTile(id) {
   const t = tileOf(id);
   if (t?.classList.contains('spot')) unspot(t);
+  if (stagedId === id) { stagedId = null; document.body.classList.remove('staged'); }
   t?.remove();
   updateGrid();
 }
