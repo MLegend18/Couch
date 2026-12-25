@@ -39,6 +39,7 @@ Free Render services go to sleep when no one is using them, so the first visit a
 - **Go live** with camera or screen: up to 4 people at once. While live you can **mute your mic** (button or the M key) and **turn your camera off / hide your screen**; everyone sees a 🔇 or "Camera off" on your tile. Camera tiles take the shape of the camera (tall for phones), swipe sideways on phones, and **tap any camera to make it big** (full screen on phones, over the video on computers). A **shared screen goes straight into the big video window** for everyone; the 📺 button on any live tile moves it into (or out of) the big window.
 - **Reactions:** quick emoji bar (remembers your recent ones), a full emoji drawer (including a 🌶️ Spicy section), and **meme reactions**: upload your own memes to the room, or search GIFs
 - **Do things to people:** click anyone's name (top bar or chat) to hit them with a pie, slap them with a wet fish, Uno-reverse them, send a gift emoji, or give them an award. It shows in chat ("Shawn hits Bob in the face with a pie") and the target gets a full-screen effect. Gifts and awards collect on each person's shelf; award winners get a 🏆 next to their name.
+- **Holiday mode:** twinkling Christmas lights across the top and falling snow, on automatically Dec 1 – Jan 6 (switch either off in 🎨 Customize → Holiday).
 - **Customize** (🎨 button): color themes plus your own colors, dark or light mode, your chat name color, font, bold, text size, and a custom entrance line for your join banner
 
 ## Add your own actions and awards

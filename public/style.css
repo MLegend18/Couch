@@ -382,3 +382,13 @@ body.fx-shake .app { animation: shake .6s cubic-bezier(.36,.07,.19,.97); }
 body.staged .vctrl, body.staged #shield, body.staged #soundBtn, body.staged #tapToPlay { display: none !important; }
 .stage-share .tile.spot { position: fixed; inset: auto; } /* computer spotlight sets its own box */
 @media (max-width: 860px) { .stage-share .tile.spot { inset: 0; } }
+
+/* ---------- Holiday: lights + snow ---------- */
+.xmas-lights { position: fixed; top: 0; left: 0; right: 0; height: 44px; z-index: 40; pointer-events: none; overflow: hidden; }
+.xmas-lights svg { display: block; }
+.xmas-lights .bulb { animation: twinkle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 5px var(--c)) drop-shadow(0 0 10px var(--c)); }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 45% { opacity: 1; } 55% { opacity: .35; filter: none; } 70% { opacity: 1; } }
+body.has-lights .app { padding-top: 34px; }
+body.has-lights .lobby { padding-top: 54px; }
+.xmas-snow { position: fixed; inset: 0; z-index: 39; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .xmas-lights .bulb { animation: none; } }
